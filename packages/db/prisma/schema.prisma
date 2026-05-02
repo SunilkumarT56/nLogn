@@ -1,0 +1,1336 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Get a free hosted Postgres database in seconds: `npx create-db`
+
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  USER
+  SETTER          // can create problems, not publish
+  MODERATOR       // can moderate discussions, reports
+  ADMIN           // full access
+  SUPER_ADMIN     // infra + billing access
+}
+
+enum Difficulty {
+  BEGINNER
+  EASY
+  MEDIUM
+  HARD
+  EXPERT
+}
+
+enum Language {
+  C99
+  CPP14
+  CPP17
+  CPP20
+  PYTHON2
+  PYTHON3
+  JAVA8
+  JAVA11
+  JAVA21
+  JAVASCRIPT_NODE18
+  JAVASCRIPT_NODE20
+  TYPESCRIPT
+  GO
+  RUST
+  KOTLIN
+  SWIFT
+  RUBY
+  SCALA
+  HASKELL
+  CSHARP
+  PHP
+  PERL
+  R
+  BASH
+}
+
+enum SubmissionStatus {
+  PENDING           // queued, not picked yet
+  RUNNING           // worker currently executing
+  ACCEPTED          // all test cases passed
+  WRONG_ANSWER      // output mismatch on at least one case
+  TIME_LIMIT_EXCEEDED
+  MEMORY_LIMIT_EXCEEDED
+  COMPILATION_ERROR
+  RUNTIME_ERROR
+  PRESENTATION_ERROR  // output format wrong (trailing space, etc.)
+  PARTIAL            // IOI: some cases passed
+  SKIPPED            // test case not reached after first failure
+  JUDGING_ERROR      // judge internal error — do not count
+  SYSTEM_ERROR       // infrastructure failure — allow requeue
+}
+
+enum ScoringType {
+  ACM       // penalty-based, first AC counts
+  IOI       // partial scoring, best submission per subtask
+  ICPC      // ACM variant with team freeze
+  RATED     // regular rated round (Codeforces-style)
+  UNRATED   // practice / virtual
+}
+
+enum ContestVisibility {
+  PUBLIC
+  PRIVATE     // invite only
+  ORGANISATION // members of an org only
+}
+
+enum ContestState {
+  DRAFT
+  REGISTRATION_OPEN
+  UPCOMING          // registration closed, not started
+  ONGOING
+  FROZEN            // leaderboard frozen (last hour)
+  ENDED
+  ARCHIVED
+}
+
+enum ProblemState {
+  DRAFT
+  REVIEW          // submitted for admin review
+  CHANGES_REQUESTED
+  APPROVED        // ready to publish
+  PUBLISHED
+  DEPRECATED
+  ARCHIVED
+}
+
+enum CheckerType {
+  EXACT           // string equality after trim
+  TOKEN           // whitespace-tokenised comparison
+  FLOAT           // floating point with epsilon
+  SPECIAL         // custom checker binary
+  INTERACTIVE     // interactor process
+}
+
+enum VerdictVisibility {
+  FULL            // show all test case results
+  FIRST_FAIL      // show only first failed case (ICPC-style)
+  SCORE_ONLY      // only show score (IOI-style)
+  NONE            // no feedback (blind judging)
+}
+
+enum NotificationType {
+  SUBMISSION_JUDGED
+  CONTEST_STARTING
+  CONTEST_ENDED
+  RATING_UPDATED
+  PROBLEM_PUBLISHED
+  COMMENT_REPLY
+  MENTION
+  BADGE_EARNED
+  SYSTEM_ANNOUNCEMENT
+  TEAM_INVITE
+  ORGANISATION_INVITE
+  EDITORIAL_PUBLISHED
+  PLAGIARISM_DETECTED
+  ACCOUNT_WARNING
+}
+
+enum ReportStatus {
+  OPEN
+  UNDER_REVIEW
+  RESOLVED
+  DISMISSED
+  ESCALATED
+}
+
+enum ReportCategory {
+  WRONG_STATEMENT
+  WRONG_TEST_CASES
+  INCORRECT_EDITORIAL
+  PLAGIARISM
+  OFFENSIVE_CONTENT
+  TECHNICAL_ISSUE
+  OTHER
+}
+
+enum AuditAction {
+  CREATE
+  UPDATE
+  DELETE
+  PUBLISH
+  UNPUBLISH
+  BAN
+  UNBAN
+  PROMOTE
+  DEMOTE
+  REJUDGE
+  SYSTEM
+}
+
+enum OAuthProvider {
+  GITHUB
+  GOOGLE
+  DISCORD
+}
+
+enum TeamRole {
+  OWNER
+  ADMIN
+  MEMBER
+}
+
+enum BlogPostStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+enum PlagiarismStatus {
+  PENDING
+  CLEAN
+  SUSPECTED
+  CONFIRMED
+}
+
+enum WebhookEvent {
+  SUBMISSION_JUDGED
+  CONTEST_STARTED
+  CONTEST_ENDED
+  USER_REGISTERED
+  PROBLEM_PUBLISHED
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// USERS & AUTH
+// ═══════════════════════════════════════════════════════════════════════════
+
+model User {
+  id                  String    @id @default(uuid())
+  name                String    @db.VarChar(50)
+  email               String    @unique @db.VarChar(255)
+  passwordHash        String?   @map("password_hash")             // null for OAuth-only users
+  role                Role      @default(USER)
+  rating              Int       @default(1200)
+  maxRating           Int       @default(1200)                    @map("max_rating")
+  bio                 String?   @db.Text
+  avatarUrl           String?   @map("avatar_url") @db.VarChar(512)
+  country             String?   @db.VarChar(100)
+  institution         String?   @db.VarChar(255)
+  githubUsername      String?   @map("github_username") @db.VarChar(100)
+  codeforcesHandle    String?   @map("codeforces_handle") @db.VarChar(100)
+  website             String?   @db.VarChar(512)
+  twitterHandle       String?   @map("twitter_handle") @db.VarChar(100)
+
+  // account state
+  emailVerified     Boolean   @default(false) @map("is_email_verified")
+  isBanned            Boolean   @default(false) @map("is_banned")
+  banReason           String?   @db.Text        @map("ban_reason")
+  bannedUntil         DateTime?               @map("banned_until")          // null = permanent
+  isTwoFactorEnabled  Boolean   @default(false) @map("is_two_factor_enabled")
+  twoFactorSecret     String?   @map("two_factor_secret")                   // TOTP secret
+
+  // preferences
+  preferredLanguage   Language  @default(CPP17) @map("preferred_language")
+  theme               String    @default("dark") @db.VarChar(20)
+  editorFontSize      Int       @default(14) @map("editor_font_size")
+  emailNotifications  Boolean   @default(true) @map("email_notifications")
+  pushNotifications   Boolean   @default(true) @map("push_notifications")
+
+  // soft delete
+  deletedAt           DateTime? @map("deleted_at")
+  createdAt           DateTime  @default(now()) @map("created_at")
+  updatedAt           DateTime  @updatedAt      @map("updated_at")
+
+  // ── Relations ──
+  oauthAccounts       OAuthAccount[]
+  refreshTokens       RefreshToken[]
+  passwordResets      PasswordReset[]
+  twoFactorBackups    TwoFactorBackup[]
+  sessions            UserSession[]
+
+  problems            Problem[]          @relation("ProblemSetter")
+  problemReviews      ProblemReview[]
+  submissions         Submission[]
+  contestEntries      ContestEntry[]
+  ratingHistory       RatingHistory[]
+  teamMemberships     TeamMember[]
+  organisationMembers OrganisationMember[]
+
+  notifications       Notification[]
+  notificationSettings NotificationSetting[]
+  reports             Report[]           @relation("ReportedBy")
+  reportsAgainst      Report[]           @relation("ReportedUser")
+
+  comments            Comment[]
+  commentVotes        CommentVote[]
+  blogPosts           BlogPost[]
+  editorials          Editorial[]
+
+  badges              UserBadge[]
+  streaks             UserStreak[]
+  apiKeys             ApiKey[]
+  auditLogs           AuditLog[]         @relation("AuditActor")
+  webhooks            Webhook[]
+
+
+  accounts      Account[]
+  session     Session[]
+  verifications EmailVerification[]
+
+  @@index([email])
+  @@index([name])
+  @@index([rating(sort: Desc)])
+  @@index([createdAt])
+  @@index([isBanned])
+  @@map("users")
+}
+
+model Account {
+  id          String   @id @default(cuid())
+  accountId   String  
+  userId      String
+  providerId  String   // "credential" / "google"
+  password    String?  // only for email/password
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+model Session {
+  id         String   @id @default(cuid())
+  userId     String
+  token      String   @unique   // ✅ REQUIRED
+  expiresAt  DateTime
+  ipAddress  String?
+  userAgent  String?
+
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+model EmailVerification {
+  id         String   @id @default(cuid())
+  userId     String
+  identifier String
+  token      String
+  expiresAt  DateTime
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([identifier, token])
+}
+
+model OAuthAccount {
+  id             String        @id @default(uuid())
+  userId         String        @map("user_id")
+  provider       OAuthProvider
+  providerUserId String        @map("provider_user_id") @db.VarChar(255)
+  accessToken    String?       @db.Text @map("access_token")
+  refreshToken   String?       @db.Text @map("refresh_token")
+  expiresAt      DateTime?     @map("expires_at")
+  createdAt      DateTime      @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerUserId])
+  @@map("oauth_accounts")
+}
+
+model RefreshToken {
+  id          String   @id @default(uuid())
+  token       String   @unique @db.VarChar(512)
+  userId      String   @map("user_id")
+  userAgent   String?  @db.Text @map("user_agent")
+  ipAddress   String?  @db.VarChar(45) @map("ip_address")  // supports IPv6
+  expiresAt   DateTime @map("expires_at")
+  revokedAt   DateTime? @map("revoked_at")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("refresh_tokens")
+}
+
+model UserSession {
+  id          String   @id @default(uuid())
+  userId      String   @map("user_id")
+  token       String   @unique @db.VarChar(512)
+  userAgent   String?  @db.Text @map("user_agent")
+  ipAddress   String?  @db.VarChar(45) @map("ip_address")
+  lastSeenAt  DateTime @default(now()) @map("last_seen_at")
+  expiresAt   DateTime @map("expires_at")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("user_sessions")
+}
+
+
+model PasswordReset {
+  id        String   @id @default(uuid())
+  userId    String   @map("user_id")
+  token     String   @unique @db.VarChar(255)
+  expiresAt DateTime @map("expires_at")
+  usedAt    DateTime? @map("used_at")
+  ipAddress String?  @db.VarChar(45) @map("ip_address")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("password_resets")
+}
+
+model TwoFactorBackup {
+  id          String    @id @default(uuid())
+  userId      String    @map("user_id")
+  codeHash    String    @map("code_hash") @db.VarChar(255)
+  usedAt      DateTime? @map("used_at")
+  createdAt   DateTime  @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("two_factor_backups")
+}
+
+model ApiKey {
+  id          String    @id @default(uuid())
+  userId      String    @map("user_id")
+  name        String    @db.VarChar(100)
+  keyHash     String    @unique @map("key_hash") @db.VarChar(255)
+  keyPrefix   String    @map("key_prefix") @db.VarChar(10)   // shown in UI: "sk_abc..."
+  scopes      String[]  @default([])                          // ["read:problems", "write:submissions"]
+  lastUsedAt  DateTime? @map("last_used_at")
+  expiresAt   DateTime? @map("expires_at")
+  revokedAt   DateTime? @map("revoked_at")
+  createdAt   DateTime  @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("api_keys")
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// ORGANISATIONS & TEAMS
+// ═══════════════════════════════════════════════════════════════════════════
+
+model Organisation {
+  id          String   @id @default(uuid())
+  slug        String   @unique @db.VarChar(100)
+  name        String   @db.VarChar(255)
+  description String?  @db.Text
+  logoUrl     String?  @map("logo_url") @db.VarChar(512)
+  website     String?  @db.VarChar(512)
+  isVerified  Boolean  @default(false) @map("is_verified")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt      @map("updated_at")
+
+  members     OrganisationMember[]
+  contests    Contest[]
+  teams       Team[]
+
+  @@map("organisations")
+}
+
+model OrganisationMember {
+  id             String   @id @default(uuid())
+  organisationId String   @map("organisation_id")
+  userId         String   @map("user_id")
+  role           TeamRole @default(MEMBER)
+  joinedAt       DateTime @default(now()) @map("joined_at")
+
+  organisation Organisation @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([organisationId, userId])
+  @@map("organisation_members")
+}
+
+model Team {
+  id             String   @id @default(uuid())
+  name           String   @db.VarChar(100)
+  organisationId String?  @map("organisation_id")
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  organisation   Organisation? @relation(fields: [organisationId], references: [id])
+  members        TeamMember[]
+  contestEntries ContestEntry[]
+
+  @@map("teams")
+}
+
+model TeamMember {
+  id       String   @id @default(uuid())
+  teamId   String   @map("team_id")
+  userId   String   @map("user_id")
+  role     TeamRole @default(MEMBER)
+  joinedAt DateTime @default(now()) @map("joined_at")
+
+  team Team @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([teamId, userId])
+  @@map("team_members")
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// PROBLEMS
+// ═══════════════════════════════════════════════════════════════════════════
+
+model Problem {
+  id                String            @id @default(uuid())
+  slug              String            @unique @db.VarChar(100)
+  title             String            @db.VarChar(255)
+  statement         String            @db.Text           // Markdown / LaTeX
+  inputFormat       String?           @db.Text @map("input_format")
+  outputFormat      String?           @db.Text @map("output_format")
+  constraints       String?           @db.Text           // Markdown constraints block
+  notes             String?           @db.Text           // extra hints visible to user
+  difficulty        Difficulty
+  state             ProblemState      @default(DRAFT)
+  timeLimitMs       Int               @default(1000)     @map("time_limit_ms")
+  memoryLimitMb     Int               @default(256)      @map("memory_limit_mb")
+  stackLimitMb      Int               @default(256)      @map("stack_limit_mb")
+  outputLimitMb     Int               @default(4)        @map("output_limit_mb")
+  checkerType       CheckerType       @default(TOKEN)    @map("checker_type")
+  checkerCode       String?           @db.Text           @map("checker_code")       // for SPECIAL type
+  interactorCode    String?           @db.Text           @map("interactor_code")    // for INTERACTIVE type
+  floatPrecision    Float?            @map("float_precision")                        // for FLOAT checker
+  verdictVisibility VerdictVisibility @default(FULL)     @map("verdict_visibility")
+  isPublic          Boolean           @default(false)    @map("is_public")
+  totalScore        Int               @default(100)      @map("total_score")
+  solveCount        Int               @default(0)        @map("solve_count")
+  attemptCount      Int               @default(0)        @map("attempt_count")
+  viewCount         Int               @default(0)        @map("view_count")
+  source            String?           @db.VarChar(255)   // "ICPC 2023", "CF Round 850", etc.
+  createdById       String            @map("created_by")
+  reviewedById      String?           @map("reviewed_by")
+  publishedAt       DateTime?         @map("published_at")
+  deletedAt         DateTime?         @map("deleted_at")
+  createdAt         DateTime          @default(now())    @map("created_at")
+  updatedAt         DateTime          @updatedAt         @map("updated_at")
+
+  // ── Relations ──
+  createdBy         User              @relation("ProblemSetter", fields: [createdById], references: [id])
+  testCases         TestCase[]
+  subtasks          Subtask[]
+  submissions       Submission[]
+  tags              ProblemTag[]
+  contestProblems   ContestProblem[]
+  editorial         Editorial?
+  reviews           ProblemReview[]
+  reports           Report[]
+  comments          Comment[]
+  attachments       ProblemAttachment[]
+  versions          ProblemVersion[]
+  allowedLanguages  ProblemLanguage[]
+  statistics        ProblemStatistic[]
+  plagiarismReports PlagiarismReport[]
+
+  @@index([state, isPublic])
+  @@index([difficulty])
+  @@index([solveCount(sort: Desc)])
+  @@index([createdById])
+  @@index([createdAt])
+  @@map("problems")
+}
+
+model ProblemVersion {
+  id          String   @id @default(uuid())
+  problemId   String   @map("problem_id")
+  version     Int
+  snapshot    Json                   // full problem snapshot as JSON
+  changedById String   @map("changed_by")
+  changeNote  String?  @db.Text @map("change_note")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  problem Problem @relation(fields: [problemId], references: [id], onDelete: Cascade)
+
+  @@unique([problemId, version])
+  @@map("problem_versions")
+}
+
+model ProblemAttachment {
+  id         String   @id @default(uuid())
+  problemId  String   @map("problem_id")
+  filename   String   @db.VarChar(255)
+  url        String   @db.VarChar(512)
+  mimeType   String   @db.VarChar(100) @map("mime_type")
+  sizeBytes  Int      @map("size_bytes")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  problem Problem @relation(fields: [problemId], references: [id], onDelete: Cascade)
+
+  @@map("problem_attachments")
+}
+
+model ProblemLanguage {
+  problemId String   @map("problem_id")
+  language  Language
+  timeLimitMs  Int?  @map("time_limit_ms")    // override global limit
+  memoryLimitMb Int? @map("memory_limit_mb")  // override global limit
+
+  problem Problem @relation(fields: [problemId], references: [id], onDelete: Cascade)
+
+  @@id([problemId, language])
+  @@map("problem_languages")
+}
+
+model ProblemStatistic {
+  id            String   @id @default(uuid())
+  problemId     String   @map("problem_id")
+  language      Language
+  acCount       Int      @default(0) @map("ac_count")
+  submitCount   Int      @default(0) @map("submit_count")
+  avgTimeMs     Float?   @map("avg_time_ms")
+  avgMemoryKb   Float?   @map("avg_memory_kb")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  problem Problem @relation(fields: [problemId], references: [id], onDelete: Cascade)
+
+  @@unique([problemId, language])
+  @@map("problem_statistics")
+}
+
+model ProblemReview {
+  id          String   @id @default(uuid())
+  problemId   String   @map("problem_id")
+  reviewerId  String   @map("reviewer_id")
+  status      ProblemState
+  comment     String?  @db.Text
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  problem  Problem @relation(fields: [problemId], references: [id], onDelete: Cascade)
+  reviewer User    @relation(fields: [reviewerId], references: [id])
+
+  @@map("problem_reviews")
+}
+
+model Tag {
+  id          String       @id @default(uuid())
+  name        String       @unique @db.VarChar(50)
+  slug        String       @unique @db.VarChar(50)
+  description String?      @db.Text
+  color       String?      @db.VarChar(7)   // hex color "#3B82F6"
+  createdAt   DateTime     @default(now()) @map("created_at")
+
+  problems ProblemTag[]
+
+  @@map("tags")
+  blogTags BlogTag[]
+}
+
+model ProblemTag {
+  problemId String @map("problem_id")
+  tagId     String @map("tag_id")
+
+  problem Problem @relation(fields: [problemId], references: [id], onDelete: Cascade)
+  tag     Tag     @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([problemId, tagId])
+  @@map("problem_tags")
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// TEST CASES & SUBTASKS
+// ═══════════════════════════════════════════════════════════════════════════
+
+model Subtask {
+  id          String   @id @default(uuid())
+  problemId   String   @map("problem_id")
+  index       Int                           // 1-based subtask number
+  score       Int                           // max score for this subtask
+  description String?  @db.Text            // constraints for this subtask
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  problem   Problem    @relation(fields: [problemId], references: [id], onDelete: Cascade)
+  testCases TestCase[]
+
+  @@unique([problemId, index])
+  @@map("subtasks")
+}
+
+model TestCase {
+  id             String   @id @default(uuid())
+  problemId      String   @map("problem_id")
+  subtaskId      String?  @map("subtask_id")
+  input          String   @db.Text
+  expectedOutput String   @db.Text @map("expected_output")
+  isSample       Boolean  @default(false) @map("is_sample")
+  isHidden       Boolean  @default(true) @map("is_hidden")  // hidden from user even on WA
+  score          Int      @default(0)
+  orderIndex     Int      @default(0) @map("order_index")
+  inputSizeBytes Int?     @map("input_size_bytes")
+  outputSizeBytes Int?    @map("output_size_bytes")
+  generatedBy    String?  @db.Text @map("generated_by")     // generator script name/hash
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt      @map("updated_at")
+
+  problem           Problem            @relation(fields: [problemId], references: [id], onDelete: Cascade)
+  subtask           Subtask?           @relation(fields: [subtaskId], references: [id])
+  submissionResults SubmissionResult[]
+
+  @@index([problemId, orderIndex])
+  @@index([problemId, isSample])
+  @@map("test_cases")
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// SUBMISSIONS
+// ═══════════════════════════════════════════════════════════════════════════
+
+model Submission {
+  id                String           @id @default(uuid())
+  userId            String           @map("user_id")
+  problemId         String           @map("problem_id")
+  contestId         String?          @map("contest_id")
+  teamId            String?          @map("team_id")
+  language          Language
+  code              String           @db.Text
+  codeLength        Int              @map("code_length")         // bytes
+  status            SubmissionStatus @default(PENDING)
+  score             Int              @default(0)
+  percentageScore   Float            @default(0) @map("percentage_score")
+  timeMs            Int?             @map("time_ms")             // max across test cases
+  memoryKb          Int?             @map("memory_kb")           // max across test cases
+  judgeToken        String?          @map("judge_token") @db.VarChar(255)
+  errorLog          String?          @db.Text @map("error_log")
+  isOfficial        Boolean          @default(true)  @map("is_official")   // false = virtual/practice
+  isRejudge         Boolean          @default(false) @map("is_rejudge")
+  originalSubmitId  String?          @map("original_submit_id")             // points to original if rejudge
+  workerNode        String?          @db.VarChar(100) @map("worker_node")   // which worker processed it
+  queuedAt          DateTime?        @map("queued_at")
+  startedAt         DateTime?        @map("started_at")
+  completedAt       DateTime?        @map("completed_at")
+  plagiarismStatus  PlagiarismStatus @default(PENDING) @map("plagiarism_status")
+  ipAddress         String?          @db.VarChar(45) @map("ip_address")
+  createdAt         DateTime         @default(now()) @map("created_at")
+  updatedAt         DateTime         @updatedAt       @map("updated_at")
+
+  user       User              @relation(fields: [userId], references: [id])
+  problem    Problem           @relation(fields: [problemId], references: [id])
+  contest    Contest?          @relation(fields: [contestId], references: [id])
+  results    SubmissionResult[]
+  plagiarism PlagiarismReport[] @relation("PlagiarismSubmission")
+
+  @@index([userId, problemId])
+  @@index([problemId, status])
+  @@index([contestId, userId])
+  @@index([status, createdAt])
+  @@index([createdAt(sort: Desc)])
+  @@index([plagiarismStatus])
+  @@map("submissions")
+}
+
+model SubmissionResult {
+  id           String           @id @default(uuid())
+  submissionId String           @map("submission_id")
+  testCaseId   String           @map("test_case_id")
+  status       SubmissionStatus
+  timeMs       Int?             @map("time_ms")
+  memoryKb     Int?             @map("memory_kb")
+  score        Int              @default(0)
+  stdout       String?          @db.Text
+  stderr       String?          @db.Text
+  checkerLog   String?          @db.Text @map("checker_log")    // special checker output
+  judgeToken   String?          @map("judge_token") @db.VarChar(255)
+  createdAt    DateTime         @default(now()) @map("created_at")
+
+  submission Submission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  testCase   TestCase   @relation(fields: [testCaseId], references: [id])
+
+  @@index([submissionId])
+  @@index([submissionId, status])
+  @@map("submission_results")
+}
+
+model RejudgeJob {
+  id            String   @id @default(uuid())
+  problemId     String   @map("problem_id")
+  contestId     String?  @map("contest_id")
+  triggeredById String   @map("triggered_by")
+  reason        String?  @db.Text
+  totalCount    Int      @default(0) @map("total_count")
+  processedCount Int     @default(0) @map("processed_count")
+  completedAt   DateTime? @map("completed_at")
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  @@map("rejudge_jobs")
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// PLAGIARISM
+// ═══════════════════════════════════════════════════════════════════════════
+
+model PlagiarismReport {
+  id             String           @id @default(uuid())
+  problemId      String           @map("problem_id")
+  submissionAId  String           @map("submission_a_id")
+  submissionBId  String           @map("submission_b_id")
+  similarityPct  Float            @map("similarity_pct")
+  status         PlagiarismStatus @default(PENDING)
+  reviewedById   String?          @map("reviewed_by")
+  reviewNotes    String?          @db.Text @map("review_notes")
+  detectedAt     DateTime         @default(now()) @map("detected_at")
+  resolvedAt     DateTime?        @map("resolved_at")
+
+  problem     Problem    @relation(fields: [problemId], references: [id])
+  submissionA Submission @relation("PlagiarismSubmission", fields: [submissionAId], references: [id])
+
+  @@index([problemId])
+  @@index([status])
+  @@map("plagiarism_reports")
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// CONTESTS
+// ═══════════════════════════════════════════════════════════════════════════
+
+model Contest {
+  id              String             @id @default(uuid())
+  slug            String             @unique @db.VarChar(100)
+  title           String             @db.VarChar(255)
+  description     String?            @db.Text
+  rules           String?            @db.Text               // Markdown rules
+  scoringType     ScoringType        @default(ACM)           @map("scoring_type")
+  visibility      ContestVisibility  @default(PUBLIC)
+  state           ContestState       @default(DRAFT)
+  organisationId  String?            @map("organisation_id")
+  startsAt        DateTime           @map("starts_at")
+  endsAt          DateTime           @map("ends_at")
+  registrationOpenAt  DateTime?      @map("registration_open_at")
+  registrationCloseAt DateTime?      @map("registration_close_at")
+  maxParticipants Int?               @map("max_participants")
+  isTeamContest   Boolean            @default(false) @map("is_team_contest")
+  teamSizeMin     Int                @default(1)    @map("team_size_min")
+  teamSizeMax     Int                @default(1)    @map("team_size_max")
+  isFrozen        Boolean            @default(false) @map("is_frozen")
+  freezeAt        DateTime?          @map("freeze_at")
+  allowVirtual    Boolean            @default(true) @map("allow_virtual")
+  penaltyMinutes  Int                @default(20)   @map("penalty_minutes")  // ACM penalty per WA
+  isRated         Boolean            @default(true) @map("is_rated")
+  ratingFloor     Int?               @map("rating_floor")    // min rating to affect rating
+  ratingCeil      Int?               @map("rating_ceil")     // max rating to affect rating
+  bannerUrl       String?            @db.VarChar(512) @map("banner_url")
+  createdById     String             @map("created_by")
+  deletedAt       DateTime?          @map("deleted_at")
+  createdAt       DateTime           @default(now()) @map("created_at")
+  updatedAt       DateTime           @updatedAt      @map("updated_at")
+
+  // ── Relations ──
+  organisation    Organisation?      @relation(fields: [organisationId], references: [id])
+  problems        ContestProblem[]
+  entries         ContestEntry[]
+  submissions     Submission[]
+  announcements   ContestAnnouncement[]
+  invites         ContestInvite[]
+  clarifications  Clarification[]
+  scoreboard      ScoreboardEntry[]
+  ratingChanges   RatingHistory[]
+
+  @@index([state, startsAt])
+  @@index([visibility, state])
+  @@index([organisationId])
+  @@map("contests")
+}
+
+model ContestProblem {
+  contestId   String  @map("contest_id")
+  problemId   String  @map("problem_id")
+  label       String  @db.VarChar(5)    // "A", "B", "C1", "C2"
+  orderIndex  Int     @map("order_index")
+  maxScore    Int     @default(100) @map("max_score")
+  solveCount  Int     @default(0)   @map("solve_count")
+
+  contest Contest @relation(fields: [contestId], references: [id], onDelete: Cascade)
+  problem Problem @relation(fields: [problemId], references: [id])
+
+  @@id([contestId, problemId])
+  @@map("contest_problems")
+}
+
+model ContestEntry {
+  id             String    @id @default(uuid())
+  contestId      String    @map("contest_id")
+  userId         String    @map("user_id")
+  teamId         String?   @map("team_id")
+  isVirtual      Boolean   @default(false) @map("is_virtual")
+  virtualStartAt DateTime? @map("virtual_start_at")
+  score          Int       @default(0)
+  penalty        Int       @default(0)    // ACM: total penalty seconds
+  rank           Int?
+  isDisqualified Boolean   @default(false) @map("is_disqualified")
+  disqualReason  String?   @db.Text @map("disqual_reason")
+  registeredAt   DateTime  @default(now()) @map("registered_at")
+  lastActivityAt DateTime? @map("last_activity_at")
+
+  contest Contest @relation(fields: [contestId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id])
+  team    Team?   @relation(fields: [teamId], references: [id])
+
+  @@unique([contestId, userId])
+  @@index([contestId, score(sort: Desc), penalty])
+  @@map("contest_entries")
+}
+
+model ScoreboardEntry {
+  id          String   @id @default(uuid())
+  contestId   String   @map("contest_id")
+  userId      String   @map("user_id")
+  rank        Int
+  score       Int
+  penalty     Int
+  solveCount  Int      @map("solve_count")
+  snapshot    Json                          // full per-problem breakdown
+  frozenAt    DateTime? @map("frozen_at")  // if leaderboard was frozen when computed
+  computedAt  DateTime @default(now()) @map("computed_at")
+
+  contest Contest @relation(fields: [contestId], references: [id], onDelete: Cascade)
+
+  @@unique([contestId, userId])
+  @@index([contestId, rank])
+  @@map("scoreboard_entries")
+}
+
+model ContestAnnouncement {
+  id        String   @id @default(uuid())
+  contestId String   @map("contest_id")
+  title     String   @db.VarChar(255)
+  body      String   @db.Text
+  isPinned  Boolean  @default(false) @map("is_pinned")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt      @map("updated_at")
+
+  contest Contest @relation(fields: [contestId], references: [id], onDelete: Cascade)
+
+  @@index([contestId, createdAt(sort: Desc)])
+  @@map("contest_announcements")
+}
+
+model ContestInvite {
+  id         String   @id @default(uuid())
+  contestId  String   @map("contest_id")
+  email      String   @db.VarChar(255)
+  token      String   @unique @db.VarChar(255)
+  usedAt     DateTime? @map("used_at")
+  expiresAt  DateTime @map("expires_at")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  contest Contest @relation(fields: [contestId], references: [id], onDelete: Cascade)
+
+  @@index([contestId])
+  @@map("contest_invites")
+}
+
+model Clarification {
+  id          String    @id @default(uuid())
+  contestId   String    @map("contest_id")
+  problemId   String?   @map("problem_id")    // null = general question
+  askedById   String    @map("asked_by")
+  question    String    @db.Text
+  answer      String?   @db.Text
+  isPublic    Boolean   @default(false) @map("is_public")
+  answeredById String?  @map("answered_by")
+  answeredAt  DateTime? @map("answered_at")
+  createdAt   DateTime  @default(now()) @map("created_at")
+
+  contest Contest @relation(fields: [contestId], references: [id], onDelete: Cascade)
+
+  @@index([contestId, isPublic])
+  @@map("clarifications")
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// RATING & STREAKS
+// ═══════════════════════════════════════════════════════════════════════════
+
+model RatingHistory {
+  id          String   @id @default(uuid())
+  userId      String   @map("user_id")
+  contestId   String   @map("contest_id")
+  oldRating   Int      @map("old_rating")
+  newRating   Int      @map("new_rating")
+  delta       Int
+  rank        Int
+  participantCount Int @map("participant_count")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  user    User    @relation(fields: [userId], references: [id])
+  contest Contest @relation(fields: [contestId], references: [id])
+
+  @@index([userId, createdAt(sort: Desc)])
+  @@map("rating_history")
+}
+
+model UserStreak {
+  id              String   @id @default(uuid())
+  userId          String   @unique @map("user_id")
+  currentStreak   Int      @default(0) @map("current_streak")
+  longestStreak   Int      @default(0) @map("longest_streak")
+  lastActivityDate DateTime? @map("last_activity_date")
+  totalActiveDays Int      @default(0) @map("total_active_days")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  user         User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  activityDays ActivityDay[]
+
+  @@map("user_streaks")
+}
+
+model ActivityDay {
+  id          String   @id @default(uuid())
+  streakId    String   @map("streak_id")
+  date        DateTime @db.Date
+  submitCount Int      @default(0) @map("submit_count")
+  acCount     Int      @default(0) @map("ac_count")
+
+  streak UserStreak @relation(fields: [streakId], references: [id], onDelete: Cascade)
+
+  @@unique([streakId, date])
+  @@map("activity_days")
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// EDITORIAL & BLOG
+// ═══════════════════════════════════════════════════════════════════════════
+
+model Editorial {
+  id          String        @id @default(uuid())
+  problemId   String        @unique @map("problem_id")
+  authorId    String        @map("author_id")
+  content     String        @db.Text     // Markdown / LaTeX
+  isPublished Boolean       @default(false) @map("is_published")
+  publishedAt DateTime?     @map("published_at")
+  viewCount   Int           @default(0) @map("view_count")
+  createdAt   DateTime      @default(now()) @map("created_at")
+  updatedAt   DateTime      @updatedAt      @map("updated_at")
+
+  problem  Problem  @relation(fields: [problemId], references: [id], onDelete: Cascade)
+  author   User     @relation(fields: [authorId], references: [id])
+  comments Comment[]
+
+  @@map("editorials")
+}
+
+model BlogPost {
+  id          String         @id @default(uuid())
+  slug        String         @unique @db.VarChar(100)
+  title       String         @db.VarChar(255)
+  content     String         @db.Text
+  excerpt     String?        @db.Text
+  authorId    String         @map("author_id")
+  status      BlogPostStatus @default(DRAFT)
+  isPinned    Boolean        @default(false) @map("is_pinned")
+  viewCount   Int            @default(0) @map("view_count")
+  publishedAt DateTime?      @map("published_at")
+  createdAt   DateTime       @default(now()) @map("created_at")
+  updatedAt   DateTime       @updatedAt      @map("updated_at")
+
+  author   User      @relation(fields: [authorId], references: [id])
+  tags     BlogTag[]
+  comments Comment[]
+
+  @@index([status, publishedAt(sort: Desc)])
+  @@map("blog_posts")
+}
+
+model BlogTag {
+  postId String @map("post_id")
+  tagId  String @map("tag_id")
+
+  post BlogPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  tag  Tag      @relation(fields: [tagId], references: [id])
+
+  @@id([postId, tagId])
+  @@map("blog_tags")
+}
+
+model Comment {
+  id          String    @id @default(uuid())
+  authorId    String    @map("author_id")
+  content     String    @db.Text
+  isEdited    Boolean   @default(false) @map("is_edited")
+  isPinned    Boolean   @default(false) @map("is_pinned")
+  isDeleted   Boolean   @default(false) @map("is_deleted")
+  parentId    String?   @map("parent_id")   // for threaded replies
+  upvotes     Int       @default(0)
+  downvotes   Int       @default(0)
+
+  // polymorphic target — exactly one of these will be set
+  problemId   String?   @map("problem_id")
+  editorialId String?   @map("editorial_id")
+  blogPostId  String?   @map("blog_post_id")
+  contestId   String?   @map("contest_id")
+
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt      @map("updated_at")
+
+  author    User      @relation(fields: [authorId], references: [id])
+  parent    Comment?  @relation("CommentReplies", fields: [parentId], references: [id])
+  replies   Comment[] @relation("CommentReplies")
+  problem   Problem?  @relation(fields: [problemId], references: [id])
+  editorial Editorial? @relation(fields: [editorialId], references: [id])
+  blogPost  BlogPost? @relation(fields: [blogPostId], references: [id])
+  votes     CommentVote[]
+  reports   Report[]
+
+  @@index([problemId, createdAt(sort: Desc)])
+  @@index([editorialId])
+  @@index([blogPostId])
+  @@index([authorId])
+  @@map("comments")
+}
+
+model CommentVote {
+  userId    String  @map("user_id")
+  commentId String  @map("comment_id")
+  value     Int                        // +1 or -1
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  comment Comment @relation(fields: [commentId], references: [id], onDelete: Cascade)
+
+  @@id([userId, commentId])
+  @@map("comment_votes")
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// NOTIFICATIONS
+// ═══════════════════════════════════════════════════════════════════════════
+
+model Notification {
+  id         String           @id @default(uuid())
+  userId     String           @map("user_id")
+  type       NotificationType
+  title      String           @db.VarChar(255)
+  body       String?          @db.Text
+  metadata   Json?                             // arbitrary payload
+  isRead     Boolean          @default(false) @map("is_read")
+  readAt     DateTime?        @map("read_at")
+  actionUrl  String?          @db.VarChar(512) @map("action_url")
+  createdAt  DateTime         @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isRead, createdAt(sort: Desc)])
+  @@map("notifications")
+}
+
+model NotificationSetting {
+  id       String           @id @default(uuid())
+  userId   String           @map("user_id")
+  type     NotificationType
+  inApp    Boolean          @default(true)  @map("in_app")
+  email    Boolean          @default(false)
+  push     Boolean          @default(false)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, type])
+  @@map("notification_settings")
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// BADGES & ACHIEVEMENTS
+// ═══════════════════════════════════════════════════════════════════════════
+
+model Badge {
+  id          String    @id @default(uuid())
+  name        String    @unique @db.VarChar(100)
+  slug        String    @unique @db.VarChar(100)
+  description String    @db.Text
+  iconUrl     String    @db.VarChar(512) @map("icon_url")
+  condition   Json                        // rule engine config
+  isHidden    Boolean   @default(false)  @map("is_hidden")
+  createdAt   DateTime  @default(now())  @map("created_at")
+
+  users UserBadge[]
+
+  @@map("badges")
+}
+
+model UserBadge {
+  id        String   @id @default(uuid())
+  userId    String   @map("user_id")
+  badgeId   String   @map("badge_id")
+  awardedAt DateTime @default(now()) @map("awarded_at")
+  metadata  Json?                     // context (e.g. which contest triggered it)
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  badge Badge @relation(fields: [badgeId], references: [id])
+
+  @@unique([userId, badgeId])
+  @@map("user_badges")
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// REPORTS & MODERATION
+// ═══════════════════════════════════════════════════════════════════════════
+
+model Report {
+  id              String         @id @default(uuid())
+  reportedById    String         @map("reported_by")
+  reportedUserId  String?        @map("reported_user_id")
+  category        ReportCategory
+  status          ReportStatus   @default(OPEN)
+  description     String         @db.Text
+  resolution      String?        @db.Text
+  resolvedById    String?        @map("resolved_by")
+  resolvedAt      DateTime?      @map("resolved_at")
+
+  // polymorphic target
+  problemId       String?        @map("problem_id")
+  commentId       String?        @map("comment_id")
+  submissionId    String?        @map("submission_id")
+
+  createdAt       DateTime       @default(now()) @map("created_at")
+  updatedAt       DateTime       @updatedAt      @map("updated_at")
+
+  reportedBy   User     @relation("ReportedBy",   fields: [reportedById], references: [id])
+  reportedUser User?    @relation("ReportedUser",  fields: [reportedUserId], references: [id])
+  problem      Problem? @relation(fields: [problemId], references: [id])
+  comment      Comment? @relation(fields: [commentId], references: [id])
+
+  @@index([status, createdAt(sort: Desc)])
+  @@index([category])
+  @@map("reports")
+}
+
+model UserWarning {
+  id          String   @id @default(uuid())
+  userId      String   @map("user_id")
+  issuedById  String   @map("issued_by")
+  reason      String   @db.Text
+  expiresAt   DateTime? @map("expires_at")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  @@index([userId])
+  @@map("user_warnings")
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// AUDIT LOGS
+// ═══════════════════════════════════════════════════════════════════════════
+
+model AuditLog {
+  id          String      @id @default(uuid())
+  actorId     String?     @map("actor_id")      // null = system
+  action      AuditAction
+  entityType  String      @db.VarChar(50) @map("entity_type")  // "Problem", "Contest", etc.
+  entityId    String      @map("entity_id")
+  before      Json?                              // state before change
+  after       Json?                              // state after change
+  ipAddress   String?     @db.VarChar(45) @map("ip_address")
+  userAgent   String?     @db.Text @map("user_agent")
+  metadata    Json?
+  createdAt   DateTime    @default(now()) @map("created_at")
+
+  actor User? @relation("AuditActor", fields: [actorId], references: [id])
+
+  @@index([actorId])
+  @@index([entityType, entityId])
+  @@index([action])
+  @@index([createdAt(sort: Desc)])
+  @@map("audit_logs")
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// WEBHOOKS
+// ═══════════════════════════════════════════════════════════════════════════
+
+model Webhook {
+  id          String         @id @default(uuid())
+  userId      String         @map("user_id")
+  url         String         @db.VarChar(512)
+  secret      String         @db.VarChar(255)   // HMAC signing secret
+  events      WebhookEvent[]
+  isActive    Boolean        @default(true) @map("is_active")
+  failCount   Int            @default(0)    @map("fail_count")
+  lastSuccess DateTime?      @map("last_success")
+  createdAt   DateTime       @default(now()) @map("created_at")
+  updatedAt   DateTime       @updatedAt      @map("updated_at")
+
+  user         User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  deliveries   WebhookDelivery[]
+
+  @@index([userId])
+  @@map("webhooks")
+}
+
+model WebhookDelivery {
+  id           String       @id @default(uuid())
+  webhookId    String       @map("webhook_id")
+  event        WebhookEvent
+  payload      Json
+  statusCode   Int?         @map("status_code")
+  responseBody String?      @db.Text @map("response_body")
+  durationMs   Int?         @map("duration_ms")
+  success      Boolean      @default(false)
+  attemptCount Int          @default(1) @map("attempt_count")
+  nextRetryAt  DateTime?    @map("next_retry_at")
+  createdAt    DateTime     @default(now()) @map("created_at")
+
+  webhook Webhook @relation(fields: [webhookId], references: [id], onDelete: Cascade)
+
+  @@index([webhookId, createdAt(sort: Desc)])
+  @@map("webhook_deliveries")
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// SYSTEM CONFIG & FEATURE FLAGS
+// ═══════════════════════════════════════════════════════════════════════════
+
+model SystemConfig {
+  key         String   @id @db.VarChar(100)
+  value       String   @db.Text
+  description String?  @db.Text
+  updatedById String?  @map("updated_by")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  @@map("system_config")
+}
+
+model FeatureFlag {
+  id          String   @id @default(uuid())
+  key         String   @unique @db.VarChar(100)
+  enabled     Boolean  @default(false)
+  rolloutPct  Int      @default(0)  @map("rollout_pct")  // 0-100% rollout
+  description String?  @db.Text
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  @@map("feature_flags")
+}
+
+model RateLimit {
+  id        String   @id @default(uuid())
+  key       String   @unique @db.VarChar(255)  // "submit:user:<id>" or "api:<ip>"
+  count     Int      @default(0)
+  windowEnd DateTime @map("window_end")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@index([windowEnd])
+  @@map("rate_limits")
+}
+
+model MaintenanceWindow {
+  id          String   @id @default(uuid())
+  title       String   @db.VarChar(255)
+  message     String   @db.Text
+  startsAt    DateTime @map("starts_at")
+  endsAt      DateTime @map("ends_at")
+  isActive    Boolean  @default(false) @map("is_active")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  @@map("maintenance_windows")
+}
+
+
+
