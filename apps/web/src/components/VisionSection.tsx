@@ -1,6 +1,7 @@
 import React from 'react';
 import visionImage from '../assets/image.png';
 import interviewImage from '../assets/image copy.png';
+import practiceImage from '../assets/Screenshot 2026-05-03 at 7.42.28 PM.png';
 
 const VisionSection: React.FC = () => {
   return (
@@ -164,7 +165,18 @@ const VisionSection: React.FC = () => {
           textAlign: 'left',
           marginTop: '10rem'
         }}>
-          <div /> {/* Empty placeholder to maintain right-side alignment */}
+          <div style={{ flex: 1 }}>
+            <img 
+              src={practiceImage} 
+              alt="Practice Problems from Multiple Sources" 
+              style={{ 
+                width: '100%', 
+                height: 'auto', 
+                borderRadius: '8px',
+                boxShadow: '0 10px 30px rgba(0, 0, 0, 0.2)'
+              }} 
+            />
+          </div>
 
           <div style={{ flex: 1, paddingLeft: '5rem' }}>
             <h2 style={{
