@@ -66,36 +66,12 @@ const Login: React.FC = () => {
         color: 'var(--text)',
         fontFamily: 'var(--font-body)',
       }}>
-        {/* Top Right Button */}
-        <button 
-          onClick={navigateToSignUp}
-          style={{
-            position: 'absolute',
-            top: '5.5rem',
-            right: '2.5rem',
-            padding: '0.6rem 1.2rem',
-            borderRadius: '6px',
-            border: '1px solid var(--border)',
-            backgroundColor: 'transparent',
-            color: 'var(--text)',
-            fontSize: '0.9rem',
-            fontWeight: 500,
-            cursor: 'pointer',
-            zIndex: 100,
-            transition: 'background-color 0.2s'
-          }}
-          onMouseOver={(e) => e.currentTarget.style.backgroundColor = 'var(--surface)'}
-          onMouseOut={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
-        >
-          Create an account
-        </button>
-
         {/* Left Side: Form */}
         <div style={{
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          padding: '4rem 2rem',
+          padding: '2rem 2rem 0.5rem',
           borderRight: '1px solid var(--border)',
           position: 'relative',
           zIndex: 20

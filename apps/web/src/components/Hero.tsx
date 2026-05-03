@@ -40,10 +40,9 @@ const Hero: React.FC = () => {
 
   return (
     <section style={{
-      padding: '6rem 0 8rem',
+      padding: '6rem 0 4rem',
       textAlign: 'center',
       position: 'relative',
-      minHeight: '1100px',
     }}>
       {/* Globe Background in Left Corner */}
       <div style={{
@@ -103,12 +102,11 @@ const Hero: React.FC = () => {
           </button>
         </div>
 
-        {/* Centered Quote Before Dim */}
+        {/* Centered Quote - Relative positioning moves it without shifting other elements */}
         <div style={{
-          position: 'absolute',
-          top: '550px',
-          left: '50%',
-          transform: 'translateX(-50%)',
+          marginTop: '20rem',
+          position: 'relative',
+          top: '5rem',
           width: '100%',
           textAlign: 'center',
           zIndex: 10
@@ -123,23 +121,10 @@ const Hero: React.FC = () => {
           </h3>
         </div>
 
-        {/* Dim color wash / spotlight below the hero text */}
-        <div style={{
-          position: 'absolute',
-          top: '700px',
-          left: '50%',
-          transform: 'translateX(-50%)',
-          width: '100vw',
-          height: '1000px',
-          background: 'radial-gradient(ellipse at top, rgba(255,255,255,0.03) 0%, transparent 60%)',
-          pointerEvents: 'none',
-          zIndex: -1
-        }} />
-
         {/* Vision Section */}
         <div style={{
           maxWidth: '1300px',
-          margin: '22rem auto 0',
+          margin: '15rem auto 0',
           display: 'grid',
           gridTemplateColumns: '1fr 1fr',
           gap: '6rem',

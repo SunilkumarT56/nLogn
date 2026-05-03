@@ -92,7 +92,7 @@ const VisionSection: React.FC = () => {
           gap: '6rem',
           alignItems: 'center',
           textAlign: 'left',
-          marginTop: '8rem'
+          marginTop: '10rem'
         }}>
           <div style={{ flex: 1, paddingRight: '5rem' }}>
             <h2 style={{
@@ -154,9 +154,74 @@ const VisionSection: React.FC = () => {
             />
           </div>
         </div>
+
+        {/* Fourth Row: Image on Left, Text on Right (Requested) */}
+        <div style={{
+          display: 'grid',
+          gridTemplateColumns: '1fr 1fr',
+          gap: '6rem',
+          alignItems: 'center',
+          textAlign: 'left',
+          marginTop: '10rem'
+        }}>
+          <div /> {/* Empty placeholder to maintain right-side alignment */}
+
+          <div style={{ flex: 1, paddingLeft: '5rem' }}>
+            <h2 style={{
+              fontSize: 'clamp(1.6rem, 3.5vw, 2.4rem)',
+              fontWeight: 400,
+              letterSpacing: '-0.02em',
+              color: 'var(--text)',
+              marginBottom: '1.5rem',
+              lineHeight: 1.2
+            }}>
+              Practice is no longer limited to one platform.
+            </h2>
+            <p style={{
+              fontSize: '1rem',
+              color: 'var(--text-muted)',
+              lineHeight: 1.75,
+              fontWeight: 400,
+              marginBottom: '2rem'
+            }}>
+              Developers now solve problems from across multiple sources — building stronger intuition, exploring diverse patterns, and mastering DSA at scale. This changes how you prepare, how you improve, and how you stand out.
+              <br /><br />
+              We’ve brought everything together — so you can focus on getting better.
+            </p>
+            <a href="#" style={learnMoreButtonStyle}
+               onMouseOver={handleMouseOver}
+               onMouseOut={handleMouseOut}
+            >
+              Learn more <span style={{ transition: 'transform 0.2s ease' }}>&rarr;</span>
+            </a>
+          </div>
+        </div>
       </div>
     </section>
   );
+};
+
+const learnMoreButtonStyle: React.CSSProperties = {
+  display: 'inline-flex',
+  alignItems: 'center',
+  gap: '0.5rem',
+  fontSize: '1rem',
+  fontWeight: 500,
+  color: 'var(--text)',
+  textDecoration: 'none',
+  borderBottom: '1px solid var(--text-muted)',
+  paddingBottom: '2px',
+  transition: 'opacity 0.2s'
+};
+
+const handleMouseOver = (e: React.MouseEvent<HTMLAnchorElement>) => {
+  e.currentTarget.style.opacity = '0.7';
+  (e.currentTarget.querySelector('span') as HTMLSpanElement).style.transform = 'translateX(4px)';
+};
+
+const handleMouseOut = (e: React.MouseEvent<HTMLAnchorElement>) => {
+  e.currentTarget.style.opacity = '1';
+  (e.currentTarget.querySelector('span') as HTMLSpanElement).style.transform = 'translateX(0)';
 };
 
 export default VisionSection;

@@ -69,39 +69,12 @@ const SignUp: React.FC = () => {
         color: 'var(--text)',
         fontFamily: 'var(--font-body)',
       }}>
-        {/* Top Right Button */}
-        <button 
-          onClick={() => {
-            window.history.pushState({}, '', '/login');
-            window.dispatchEvent(new PopStateEvent('popstate'));
-          }}
-          style={{
-            position: 'absolute',
-            top: '5.5rem',
-            right: '2.5rem',
-            padding: '0.6rem 1.2rem',
-            borderRadius: '6px',
-            border: '1px solid var(--border)',
-            backgroundColor: 'transparent',
-            color: 'var(--text)',
-            fontSize: '0.9rem',
-            fontWeight: 500,
-            cursor: 'pointer',
-            zIndex: 100,
-            transition: 'background-color 0.2s'
-          }}
-          onMouseOver={(e) => e.currentTarget.style.backgroundColor = 'var(--surface)'}
-          onMouseOut={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
-        >
-          Log in
-        </button>
-
         {/* Left Side: Form */}
         <div style={{
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          padding: '4rem 2rem',
+          padding: '4rem 2rem 0.5rem',
           borderRight: '1px solid var(--border)',
           position: 'relative',
           zIndex: 20
@@ -275,7 +248,7 @@ const SignUp: React.FC = () => {
             </p>
             
             <div style={{
-              marginTop: '3.5rem',
+              marginTop: '1rem',
               padding: '1.2rem',
               backgroundColor: 'rgba(255,255,255,0.03)',
               border: '1px solid var(--border)',

@@ -5,8 +5,8 @@ const Footer: React.FC = () => {
     <footer style={{
       position: 'relative',
       width: '100%',
-      paddingTop: '6rem',
-      paddingBottom: '2rem',
+      paddingTop: '3rem',
+      paddingBottom: '1.5rem',
       overflow: 'hidden',
       borderTop: '1px solid rgba(255,255,255,0.05)',
       backgroundColor: 'var(--bg)'
